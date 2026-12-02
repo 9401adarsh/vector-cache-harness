@@ -27,13 +27,13 @@ The fixture covers recency, admission, multiple evictions, oversized bypass, zer
 
 ## Replay frozen traces
 
-The total allowance includes **cached payload + reserved LRU bookkeeping**.
+Prepare the [walkthrough artifacts](running-experiments.md) first. The total allowance includes **cached payload + reserved LRU bookkeeping**.
 
 ```sh
 build/harness-runtime replay \
   --config configs/lru-total-memory.json \
-  --index data/indexes/sift1m-ivf64-seed0/index/manifest.json \
-  --trace data/workloads/sift1m-pilot-seed0/random_distinct/manifest.json \
+  --index data/indexes/glove100-ivf256-seed0/index/manifest.json \
+  --trace data/workloads/glove100-ivf256-public-seed0/random_distinct/manifest.json \
   --output results/my-lru-run
 ```
 
@@ -45,7 +45,7 @@ Use a new output directory. It receives `metrics.json` and a copy of the config.
 - `cache_decision_wall_ns` times only calls to LRU, excluding parsing and artifact loading. This diagnostic is not an end-to-end latency benchmark.
 - Empty partitions count as accesses, with no hit, miss, fetch or cache entry. Thus hits + misses can be less than accesses.
 
-The default `total_budget_bytes: 26000000` is 5% of this SIFT index's payload. LRU subtracts bookkeeping before admitting partitions. Results record `policy_metadata_bytes`, `payload_capacity_bytes`, and peak payload/metadata/total bytes.
+The example config uses `total_budget_bytes: 26000000`, a fixed diagnostic allowance. For 5% of the GloVe corpus payload, copy the config to a new path and set `total_budget_bytes: 24143685`. LRU subtracts bookkeeping before admitting partitions. Results record `policy_metadata_bytes`, `payload_capacity_bytes`, and peak payload/metadata/total bytes.
 
 ## What memory counts?
 

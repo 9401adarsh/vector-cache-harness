@@ -8,7 +8,7 @@ import pytest
 from vector_cache_harness.index import IVFIndex
 from vector_cache_harness.artifacts import export_index, file_entry, write_manifest
 
-@pytest.mark.parametrize('policy', ['lru', 'tinylfu_lru', 'gds'])
+@pytest.mark.parametrize('policy', ['lru', 'tinylfu_lru'])
 @pytest.mark.parametrize('mode', ['payload', 'total'])
 @pytest.mark.parametrize('budget,hits,misses,fetched,evictions', [(60,2,4,108,2),(0,0,6,180,0),(84,3,3,84,0)])
 def test_fixed_trace_replay(tmp_path, policy, mode, budget, hits, misses, fetched, evictions):
@@ -125,12 +125,6 @@ def test_fixed_trace_replay(tmp_path, policy, mode, budget, hits, misses, fetche
         if budget == 60:
             # C ties A's frequency and is rejected, preserving A for its next hit.
             hits, misses, fetched, evictions = 3, 3, 84, 0
-    if policy == 'gds':
-        assert result['priority_version'] == 'gds_cost_per_byte_v1'
-        assert result['tie_break'] == 'partition_id_ascending'
-        if budget == 60:
-            # Victims are B, A, B, C; the final B/C tie selects smaller partition ID B.
-            hits, misses, fetched, evictions = 0, 6, 180, 4
     cold = result['splits']['train']['cold']
     assert (cold['queries'],cold['accesses'],cold['hits'],cold['misses']) == (3,6,hits,misses)
     assert cold['fetched_bytes'] == fetched
@@ -144,7 +138,7 @@ def test_fixed_trace_replay(tmp_path, policy, mode, budget, hits, misses, fetche
     warm = result['splits']['train']['warm']
     assert (warm['queries'],warm['accesses'],warm['modeled_scanned_vectors']) == (2,4,10)
     if budget == 60:
-        expected = {'tinylfu_lru':(3,1,24,0),'lru':(2,2,48,2),'gds':(0,4,120,4)}[policy]
+        expected = {'tinylfu_lru':(3,1,24,0),'lru':(2,2,48,2)}[policy]
         assert (warm['hits'],warm['misses'],warm['fetched_bytes'],warm['evictions']) == expected
 
 

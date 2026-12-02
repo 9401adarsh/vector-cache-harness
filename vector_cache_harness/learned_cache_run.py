@@ -26,7 +26,7 @@ def main():
   tp=a.workloads/family/'manifest.json';trace=load_manifest(tp)
   expected=trace_expectations(tp,trace,counts,payloads,warmup)
   configs=[]
-  for policy in ('lru','gds','tinylfu_lru','history_prediction','ivf_prediction'):
+  for policy in ('lru','tinylfu_lru','history_prediction','ivf_prediction'):
    for mult in ([5,10,20] if policy=='tinylfu_lru' else [None]):
     cfg=dict(policy=policy,warmup_query_events=warmup,request_latency_ms=1,bandwidth_MiB_per_second=100)
     if mult:cfg.update(sketch_width=64,sample_multiplier=mult)

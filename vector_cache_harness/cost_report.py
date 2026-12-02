@@ -157,7 +157,7 @@ def main():
         'Probe-selection CPU is unavailable in frozen H1 replay; populate the same metric for H2 when its selector executes.',
         'The partial serial sum is not measured or predicted end-to-end query latency.',
         'Memory is simulated payload plus allocated C++ policy storage, excluding allocator-private internals and process RSS.',
-        'All scenarios replayed independently, including cost-aware GDS; TinyLFU is not validation-tuned.']
+        'All scenarios replayed independently; TinyLFU uses the configured default, not validation tuning in this runner.']
     summary=dict(status='complete',scope='development_hypothetical_cost_scenarios',run_count=len(records),
                  metric_definitions=METRICS,assumptions=assumptions,scan_cpu_ns_per_distance=scan_ns,
                  warm_validation=[r for r in rows if r['split']=='validation' and r['window']=='warm'],

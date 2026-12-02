@@ -1,28 +1,20 @@
-# Reuse prediction plumbing
+# Reuse prediction
 
-Run from the harness repository after building the C++ targets:
+The model predicts whether an accessed partition will be accessed again within the next 100 query events. For query 200, the label covers queries 201–300. Future accesses create offline labels only; online features use the current query and completed history.
 
-```sh
-.venv/bin/python -m vector_cache_harness.train_reuse \
-  --index data/indexes/sift1m-ivf64-seed0/index/manifest.json \
-  --workloads data/workloads/sift1m-pilot-seed0 \
-  --output results/task7-plumbing
-```
+The report comparison fits two L2-regularized logistic models:
 
-The output directory must be new. Index/workload paths and the two JSON configs are replaceable; no dataset names or vector dimensions enter the predictor.
+| Model | Inputs |
+|---|---|
+| History8 | Unseen flag, recency, total frequency, previous 10/100/1,000-query counts, partition bytes, modeled fetch cost |
+| Geometry12 | History8 plus current normalized probe rank, current relative centroid distance, and previous-four-access means of both |
 
-1. C++ exports causal features from each frozen trace. Python independently checks every row.
-2. Python creates future-reuse labels separately. Split tails without a full horizon are excluded.
-3. Train-only scaling and logistic regression fit history-only and history-plus-IVF models. Validation AP chooses C; final test data stays sealed.
-4. C++ scores the exported models. Every probability must match Python within 1e-9.
-5. The report saves PR curves, prevalence, Brier scores, calibration, references, timing and artifact hashes.
+Historical summaries exclude the current query. The means cover accesses to the same partition, not the last four queries. Training-only scaling is reused for validation. Each model chooses C from 0.01/0.1/1 by validation AP. Final test stays unused.
 
-`configs/features.json` controls history windows and bounded feature state. `configs/reuse-training.json` controls label horizon, fitting and bootstrap settings. Both are copied into the result directory. The unseen-recency sentinel depends on configured profile length, never future trace length.
+Follow [the runnable workflow](running-experiments.md) to create a training config with `extended_feature_count: 12`. Passing this explicitly avoids selecting legacy fifteen-feature behavior in older configs.
 
-Outputs per workload: `features/features.csv`, separate `labels.csv`, two `*-model.json` files, C++ predictions, `prediction-report.json`, and a diagnostic PNG. The top-level `report.md` is the entry point. Labels never enter the C++ feature/scoring interfaces.
+The training command exports causal features, checks them against independent Python calculations, creates labels separately, fits models, and checks native probabilities against Python within 1e-9. Split tails without a full future window are excluded. Configured profile length determines the unseen-recency sentinel; future trace length does not.
 
-This command currently evaluates development validation, not final test performance. The 64-partition pilot has almost universal reuse and is an integration check only. Bootstrap intervals are exploratory; inspect per-phase block counts and the degenerate-resampling flag. A larger agreed profile is still needed.
+Outputs include `report.md`, per-family `history-model.json` and `history_ivf-model.json`, `prediction-report.json`, separate feature/label CSVs and diagnostic plots. AP is reuse ranking quality, not Recall@10; inspect positive-label prevalence, Brier score and calibration alongside it. Bootstrap intervals remain exploratory.
 
-Feature CPU time includes history updates but excludes CSV I/O and constructor work. Scoring CPU measures batched scaling and sigmoid, excluding parsing/writing. These are not end-to-end cache-policy latency measurements. Feature state capacity is reported; Task 8 must account for the state actually used by each cache policy.
-
-The models are not yet cache admission/eviction policies. That integration is Task 8. Current distance support is squared L2; cosine support remains a separate adapter step.
+Models feed the implemented [learned cache policies](learned-caching.md). Squared L2 and cosine are supported. Prediction gains do not establish better retention: measure fetched bytes under the same total memory budget.

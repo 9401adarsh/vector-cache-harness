@@ -21,15 +21,17 @@ Resolve the sample size as:
 - Capacity units = max(1, payload allowance / mean payload, rounded down).
 - Sample size = sample multiplier × capacity units. An entirely empty index uses one unit.
 
-Pilot width is 64. Multiplier 10 is an untuned smoke-check default; proposed validation choices remain 5, 10 and 20. For SIFT's 26,000,000-byte total allowance, this resolves to 30 accesses per sample. Do not describe the default as validation-selected.
+The example width is 64. Multiplier 10 is a fixed smoke-check default; the learned-cache comparison runner evaluates 5, 10 and 20 and selects by warm validation fetched bytes. For SIFT's 26,000,000-byte total allowance, this resolves to 30 accesses per sample. Do not describe the default as validation-selected.
 
 ## Run
+
+Prepare the [walkthrough artifacts](running-experiments.md) first. This fixed config uses a 26,000,000-byte diagnostic allowance, not exactly 5% of GloVe payload. The walkthrough runner computes the requested fraction from the index and performs tuning.
 
 ```sh
 build/harness-runtime replay \
   --config configs/tinylfu-total-memory.json \
-  --index data/indexes/sift1m-ivf64-seed0/index/manifest.json \
-  --trace data/workloads/sift1m-pilot-seed0/random_distinct/manifest.json \
+  --index data/indexes/glove100-ivf256-seed0/index/manifest.json \
+  --trace data/workloads/glove100-ivf256-public-seed0/random_distinct/manifest.json \
   --output results/my-tinylfu-run
 ```
 
@@ -41,4 +43,4 @@ This is the study's variable-size TinyLFU/LRU variant, not full W-TinyLFU or a C
 
 A local reference snapshot is in `docs/references/Caffeine-FrequencySketch.java` (retrieved 2026-11-26; SHA-256 `f198e9cdeff515819238c89968b984e134f4763012ff7e1fc709f9f6df014a67`). Original copyright/license notice retained; it is reference material, not compiled code. Our implementation independently uses byte-stored counters, separate row hashes, fixed request-count aging, and summed variable-size victims. Caffeine uses a packed counter layout and a different aging clock. These implementation differences are intentional and versioned as `cms4_u8_sat15_periodic_halving_v1`.
 
-Hand checks cover ties, learning from rejection, multiple victims, saturation, aging boundaries, reset, bypass, and memory limits. Replay checks preserve vector-scan work and split isolation. Passing them establishes implementation correctness, not an H1 improvement. Linux revalidation and validation tuning remain pending.
+Hand checks cover ties, learning from rejection, multiple victims, saturation, aging boundaries, reset, bypass, and memory limits. Replay checks preserve vector-scan work and split isolation. Passing them establishes implementation correctness, not an H1 improvement. The fixed-config replay is not tuned; the comparison runner performs validation tuning. Platform-specific allocation sizes should be checked on the target machine.

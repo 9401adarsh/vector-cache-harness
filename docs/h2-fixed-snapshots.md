@@ -1,46 +1,25 @@
-# H2 fixed-snapshot pilot
+# H2: fixed snapshots and query streams
 
-Run from the harness repository after preparing SIFT, building IVF256, generating the four development workloads, and computing development ground truth.
+Use the [standalone workflow](running-experiments.md) for complete commands and configs with GloVe artifacts. Both squared L2 and cosine are supported.
 
-```sh
-cmake -S sim -B build -DCMAKE_BUILD_TYPE=Release -DH1_ENABLE_LRU_TESTS=ON
-cmake --build build -j 2
-.venv/bin/python -m vector_cache_harness.h2_run \
-  --index data/indexes/sift1m-ivf256-seed0/index/manifest.json \
-  --workloads data/workloads/sift1m-ivf256-fixed-4000-2000-seed0 \
-  --reference data/ground_truth/sift1m-development/manifest.json \
-  --output results/task9-h2-fixed
-```
+## Identical pre-query cache contents
 
-On macOS, add `-DOPENSSL_ROOT_DIR=/opt/homebrew/opt/openssl@3` when configuring CMake. Use a new output directory for each run. The same command can run on a CPU VM with the artifacts copied over; rebuild there and retain the new calibration/provenance.
+An LRU driver processes the baseline trace. Before each evaluated query, all selectors receive the same cache snapshot. Their probe choices do not update the driver's cache for later queries.
 
-## What runs
+`python -m vector_cache_harness.h2_run` evaluates all four workload families and audits the results. The built-in example config evaluates 32 validation queries with a 26,000,000-byte allowance. The walkthrough explicitly changes these to 256 queries and 24,143,685 bytes for GloVe. Its grid has 54 settings.
 
-Prior queries update LRU → freeze the cache before the current query → select partitions → scan/merge actual top-10 → measure recall against exact ground truth.
+Outputs are `metrics.csv`, `summary.json`, `provenance.json`, and `runs/<family>/h2.json`. Each row reports achieved recall, bytes and separate cost/time components. Input hashes and exact top-10 agreement are checked.
 
-- Nearest-centroid, relative-distance pruning, and cost-aware selection share each snapshot.
-- Default: 32 validation arrivals per workload, 54 selector settings each, 26 MB total cache budget including policy/selector metadata.
-- `configs/h2-fixed.json` holds the tunables. Final test queries stay sealed.
-- Scan calibration uses eight earlier training queries. It measures the same sequential float64 squared-L2/local-top-10 kernel used for evaluation.
+## Independent cache per selector
 
-## Read the results
+`build/harness-h2` also accepts `mode: evolving`, an explicit `selectors` list, and `cache_policies: ["lru"]`. Each strategy processes the query stream and updates its own cache. Different selected partitions can therefore change later residency and cost. The walkthrough runs one family; repeat with a new trace and output directory for each family.
 
-`summary.json` and `metrics.csv` contain averages. `runs/<family>/h2.json` retains each query, snapshot, selected partitions, returned IDs and counters. Per-family logs identify evaluated events; provenance records source/build/binary/config hashes.
+`evolving.json` contains per-query results and cold/warm summaries. Settings should be frozen before examining their stream results. Evolving caches alone do not implement H3 joint optimization.
 
-Fetched bytes and modeled storage costs are **estimates**, not measured disk I/O. Selector CPU, merge CPU, cache-driver CPU and offline table-building CPU are measured separately. All partitions are scanned once per evaluated query to build private result tables; selected-vector counts still charge every selected partition. Selectors cannot read these tables or ground truth.
+## Interpretation and debugging
 
-Lower bytes at lower recall is a tradeoff, not an improvement. Task 10 compares achieved recall; Task 11 evaluates independently evolving caches.
+Selectors use centroid distances and permitted cache metadata, never exact answers or future accesses. Actual selected-vector results are compared with exact ground truth. Fixed-snapshot execution builds private per-partition result tables for evaluation; selectors cannot read them. Every selected partition's scan work remains charged.
 
-## Debug one arrival
+Working-slice checks cover deterministic ties, lambda-zero equivalence to nearest probing, cache causality, byte accounting and a cached substitution that loses all true neighbors. Use an explicit short `evaluation_positions` list in a fixed config to inspect a few arrivals; retain the input/config identities and raw JSON when debugging.
 
-Copy the config and set `evaluation_positions` to a list of validation positions after warmup. Run one family directly:
-
-```sh
-build/harness-h2 --config configs/h2-fixed.json \
-  --index data/indexes/sift1m-ivf256-seed0/index/manifest.json \
-  --trace data/workloads/sift1m-ivf256-fixed-4000-2000-seed0/random_distinct/manifest.json \
-  --reference data/ground_truth/sift1m-development/manifest.json \
-  --output results/h2-debug
-```
-
-The executable rejects any all-partition top-10 disagreement with the exact reference. Working-slice tests also cover deterministic ties, lambda-zero equivalence, frozen snapshot causality, byte accounting and an adversarial case where a cached substitution loses every true neighbor.
+Compare Recall@10 against bytes or estimated cost. Lower bytes at lower recall is a trade-off, not automatically an improvement. The runtime does not perform physical storage fetches, so estimated cost must not be labeled measured disk latency.

@@ -1,7 +1,0 @@
-{
-  "policy": "gds",
-  "total_budget_bytes": 26000000,
-  "warmup_query_events": 100,
-  "request_latency_ms": 1,
-  "bandwidth_MiB_per_second": 100
-}

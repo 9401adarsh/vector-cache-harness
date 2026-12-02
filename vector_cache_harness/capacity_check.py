@@ -15,7 +15,7 @@ from .artifacts import digest, load_array, load_manifest
 from .workloads import FAMILIES
 
 POLICY_CONFIGS = {'lru': 'lru-total-memory.json',
-                  'tinylfu_lru': 'tinylfu-total-memory.json', 'gds': 'gds-total-memory.json'}
+                  'tinylfu_lru': 'tinylfu-total-memory.json'}
 
 
 def require(condition, message):

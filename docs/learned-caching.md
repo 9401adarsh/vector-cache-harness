@@ -10,30 +10,19 @@ Total memory includes fixed cache arrays, model parameters, feature-engine vecto
 
 ```sh
 .venv/bin/python -m vector_cache_harness.learned_cache_run \
-  --index data/indexes/sift1m-ivf256-seed0/index/manifest.json \
-  --workloads data/workloads/sift1m-ivf256-fixed-4000-2000-seed0 \
-  --models results/task7-ivf256-fixed-4000-2000 \
-  --output results/task8-ivf256-validation
+  --index data/indexes/glove100-ivf256-seed0/index/manifest.json \
+  --workloads data/workloads/glove100-ivf256-public-seed0 \
+  --models results/glove-public-models \
+  --output results/glove-public-cache
 ```
 
-Use a new output directory. The runner verifies input/model hashes, byte accounting, scan counts and zero/full controls. It compares1%,5%,20% budgets; TinyLFU multiplier5/10/20 is selected on validation fetched bytes. Learned half-life100 is fixed. Warmup200 queries is identical across all policies; cold and warm validation results are saved. Training replay counters are diagnostic only: the model was fitted on that training block.
+Use a new output directory. The runner verifies input/model hashes, byte accounting, scan counts and zero/full controls. It compares 1%, 5%, 20% budgets; TinyLFU multiplier 5/10/20 is selected on validation fetched bytes. Learned half-life 100 is fixed. Warmup 200 queries is identical across all policies; cold and warm validation results are saved. Training replay counters are diagnostic only: the model was fitted on that training block.
 
 For debugging, add `audit_decisions: true` to a replay config. The returned `decisions` contain query/partition/split, online probability, hit/admission, eviction IDs and resident payload. Do not enable auditing for overhead measurements. Production config adds `policy: history_prediction` or `ivf_prediction`, `model_path`, `feature_config_path`, and `aging_half_life_queries` to the ordinary replay settings. Paths are explicit; generated run configs use absolute paths and must be regenerated when moving machines.
 
 The development runner binds each model to its workload/trace. Generic replay allows compatible future traces using the same index/features; it never accepts labels or offline predicted-probability files. Decisions can therefore be tested against changed future suffixes.
 
-Validation was used to choose model C and TinyLFU settings. These comparisons are development results, not unbiased final-test performance. Final test data remains sealed; other seeds and GloVe need separate evidence. No extra model family or production Lance integration is implemented here.
+Validation was used to choose model C and TinyLFU settings. These comparisons are development results, not unbiased final-test performance. Final test data remains sealed. SIFT and GloVe development experiments exist; production Lance integration and H3 are not implemented.
 
-## Boosted-tree scorer
 
-Frozen numeric binary histogram-boosted models now export through `python -m vector_cache_harness.export_trees`. The bounded exporter accepts the recorded nearby seed0/1 diagnostic artifacts and verifies input/model hashes, all source probabilities and threshold-boundary routes. No model is fitted during export. JSON stores the baseline logit and numeric tree nodes; leaf values already include learning-rate shrinkage.
-
-Replay accepts `model_family: hist_gradient_boosting` with the existing `history_prediction` or `ivf_prediction` policy. `model_path` points at exported JSON. The rules and feature engine remain unchanged. C++ branches left on `feature <= threshold`, sums one leaf per tree into the baseline and applies a stable sigmoid. Nonfinite inputs and categorical models are unsupported. Parsed JSON is discarded; metadata includes the retained node/root arrays, object and scorer handles.
-
-The runner's optional `--tree-models PATH` adds both tree variants to the existing logistic/baseline matrix; `PATH/nearby_distinct/` contains `history-trees.json` and `history_ivf-trees.json`. Add `--families nearby_distinct --budget-fractions 0.05 --controls` for the bounded comparison. This produces nine candidates (three TinyLFU settings) and seven selected policies, plus zero/full checks. `model_family` separates tree/logistic results in every report row.
-
-Real-input parity evidence is in `results/tree-cache-online-parity/summary.json`. Its audit files are correctness artifacts, not timing benchmarks. Timed runs disable auditing. Final test data remains sealed.
-
-## Report verification, 2026-12-02
-
-Twelve-feature training/export/native scoring/online replay passed independent prefix, cache-decision, reset and total-memory checks. Production build:11CTest and63Python checks passed. Feature-state storage is ordered8<12<15; fixed-size retained buffers are still charged. Current report runners live in the sibling research repository and use only the5%budget. Earlier paragraphs describe historical Task8/boosted diagnostics, not the current minimal report matrix.
+For a complete public-checkout run with twelve inputs, 5% budget and both datasets' metric support, see [running experiments](running-experiments.md). The commands above use the GloVe artifacts produced by that guide. Add `--budget-fractions 0.05 --controls` for the report-sized cache comparison.

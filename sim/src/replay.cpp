@@ -1,7 +1,6 @@
 #include "vector_cache_harness/replay.hpp"
 #include "vector_cache_harness/cache/lru.hpp"
 #include "vector_cache_harness/cache/tiny_lfu.hpp"
-#include "vector_cache_harness/cache/gds.hpp"
 #include "vector_cache_harness/cache/prediction.hpp"
 #include "vector_cache_harness/features.hpp"
 #include "vector_cache_harness/model.hpp"
@@ -144,9 +143,8 @@ json replay(const fs::path& config_path, const fs::path& index_path, const fs::p
     const auto config = json::parse(config_bytes);
     const auto policy = config.at("policy").get<std::string>();
     const bool tinylfu = policy == "tinylfu_lru";
-    const bool gds = policy == "gds";
     const bool learned=policy=="history_prediction" || policy=="ivf_prediction";
-    if (policy != "lru" && !tinylfu && !gds && !learned) throw std::invalid_argument("Unsupported replay policy");
+    if (policy != "lru" && !tinylfu && !learned) throw std::invalid_argument("Unsupported replay policy");
     const bool total_memory = config.contains("total_budget_bytes");
     if (total_memory == config.contains("payload_budget_bytes"))
         throw std::invalid_argument("Specify exactly one total or payload budget");
@@ -200,7 +198,6 @@ json replay(const fs::path& config_path, const fs::path& index_path, const fs::p
     using vector_cache_harness::cache::BudgetMode;
     using vector_cache_harness::cache::LruCache;
     using vector_cache_harness::cache::TinyLfuCache;
-    using vector_cache_harness::cache::GdsCache;
     using vector_cache_harness::cache::PredictionCache;
     using namespace vector_cache_harness;
     const auto partition_count = static_cast<std::uint32_t>(partitions);
@@ -264,13 +261,12 @@ json replay(const fs::path& config_path, const fs::path& index_path, const fs::p
     }
     const auto cache_budget=total_memory?budget-extra_metadata:budget;
     // Variant dispatch is replay glue; each policy accounts for its own allocated storage.
-    using Cache = std::variant<LruCache,TinyLfuCache,GdsCache,PredictionCache>;
+    using Cache = std::variant<LruCache,TinyLfuCache,PredictionCache>;
     Cache cache = learned
         ? Cache(std::in_place_type<PredictionCache>,cache_budget,partition_count,config.at("aging_half_life_queries").get<double>(),mode)
         : tinylfu
         ? Cache(std::in_place_type<TinyLfuCache>,budget,partition_count,sketch_width,sample_size,mode)
-        : gds ? Cache(std::in_place_type<GdsCache>,budget,partition_count,latency,bandwidth,mode)
-              : Cache(std::in_place_type<LruCache>,budget,partition_count,mode);
+        : Cache(std::in_place_type<LruCache>,budget,partition_count,mode);
     const auto metadata = std::visit([](const auto& c) { return c.metadata_bytes(); },cache)+extra_metadata;
     json splits = json::object();
     Counters cold(metadata), warm(metadata);
@@ -407,10 +403,6 @@ json replay(const fs::path& config_path, const fs::path& index_path, const fs::p
         result["sample_size"]=sample_size;
         result["mean_partition_payload_bytes_ceil"]=mean_payload_ceil;
         result["estimator_version"]="cms4_u8_sat15_periodic_halving_v1";
-    }
-    if (gds) {
-        result["priority_version"]="gds_cost_per_byte_v1";
-        result["tie_break"]="partition_id_ascending";
     }
     if(learned) {
         result["feature_config_sha256"]=feature_hash; result["model_sha256"]=model_hash;
