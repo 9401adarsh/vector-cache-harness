@@ -1,0 +1,6 @@
+{
+  "query_count": 8,
+  "max_vectors": 65536,
+  "repetitions": 7,
+  "warmup_repetitions": 1
+}

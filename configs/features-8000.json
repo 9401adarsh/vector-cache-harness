@@ -1,0 +1,13 @@
+{
+  "profile_query_events": 8000,
+  "windows": [
+    10,
+    100,
+    1000
+  ],
+  "activity_window": 100,
+  "previous_accesses": 4,
+  "partner_capacity": 16,
+  "spatial_neighbors": 8,
+  "epsilon": 1e-12
+}
